@@ -20,3 +20,32 @@ flowchart LR
     eks --> boot["argocd-bootstrap<br/>argo-cd chart + root Application"]
   end
 
+  boot -->|helm_release| argocd(("Argo CD"))
+  argocd -->|syncs| root["gitops/bootstrap<br/>(root app-of-apps)"]
+  root -->|wave 0| platform["gitops/platform"]
+  root -->|wave 1| config["ClusterIssuer<br/>ClusterSecretStore"]
+  root -->|wave 2| app["gitops/apps/sample-api<br/>overlays/{env}"]
+
+  platform --> addons["ingress-nginx<br/>cert-manager<br/>external-secrets<br/>kube-prometheus-stack<br/>metrics-server"]
+  esoiam -. Pod Identity .-> addons
+  addons -. reads .-> sm[("AWS Secrets Manager<br/>{env}/*")]
+```
+
+| Layer | Managed by | What |
+|---|---|---|
+| Network | Terraform | VPC across 3 AZs, private subnets for nodes/pods, public subnets for NAT and load balancers, subnet tags for Service type `LoadBalancer` discovery |
+| Cluster | Terraform | EKS 1.30, one managed node group (AL2023), access entries (no `aws-auth`), OIDC provider (IRSA) and the Pod Identity agent |
+| IAM | Terraform | Read-only role for External Secrets, limited to `arn:aws:secretsmanager:*:*:secret:<env>/*` |
+| Handoff | Terraform | Argo CD (chart 7.7.10) and one root Application pointing at `gitops/bootstrap` |
+| Platform | Argo CD | ingress-nginx 4.11.3 (NLB), cert-manager v1.16.2, external-secrets 0.10.7, kube-prometheus-stack 66.3.1, metrics-server 3.12.2 |
+| Workloads | Argo CD | `sample-api` (podinfo) with Deployment, Service, Ingress + TLS, HPA, PDB and an ExternalSecret |
+
+## Prerequisites
+
+- An AWS account and credentials allowed to create VPC, EKS, IAM and S3 objects
+- An S3 bucket for Terraform state (versioning on)
+- Terraform >= 1.10, AWS CLI v2, kubectl
+- A fork of this repository that Argo CD can read (public, or add repository credentials in Argo CD)
+- A DNS zone you control for the ingress hostnames
+- For `make check` only: helm, tflint and kubeconform
+
