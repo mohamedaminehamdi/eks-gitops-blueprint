@@ -49,3 +49,20 @@ flowchart LR
 - A DNS zone you control for the ingress hostnames
 - For `make check` only: helm, tflint and kubeconform
 
+## Quickstart
+
+1. **Point the manifests at your domain.** Replace the `example.com` hosts in
+   `gitops/apps/sample-api/overlays/*/kustomization.yaml`, commit and push to your fork.
+
+2. **Set environment-specific values** in `terraform/envs/dev/terraform.tfvars` (gitignored):
+
+   ```hcl
+   acme_email      = "platform-team@your-domain.example"  # must be a real address for Let's Encrypt
+   gitops_repo_url = "https://github.com/<you>/eks-gitops-blueprint.git"
+   # admin_principal_arns = ["arn:aws:iam::123456789012:role/platform-admin"]
+   ```
+
+   For `prod`, `endpoint_public_access_cidrs` is also required and may not be `0.0.0.0/0`.
+
+3. **Provision** (about 20 minutes):
+
