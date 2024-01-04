@@ -66,3 +66,27 @@ flowchart LR
 
 3. **Provision** (about 20 minutes):
 
+   ```sh
+   make init  ENV=dev TF_STATE_BUCKET=my-tf-state-bucket AWS_REGION=eu-west-1
+   make plan  ENV=dev
+   make apply ENV=dev
+   make kubeconfig ENV=dev
+   kubectl -n argocd get applications
+   ```
+
+4. **Create the app secret.** The ExternalSecret reads `dev/sample-api` and exposes every
+   JSON key as an environment variable. podinfo shows this one on its home page:
+
+   ```sh
+   aws secretsmanager create-secret --name dev/sample-api \
+     --secret-string '{"PODINFO_UI_MESSAGE":"Hello from Secrets Manager"}'
+   ```
+
+5. **Wire DNS.** Create a CNAME for your dev host to the NLB hostname, then cert-manager
+   completes the HTTP-01 challenge and issues the certificate:
+
+   ```sh
+   kubectl -n ingress-nginx get svc ingress-nginx-controller \
+     -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
+   ```
+
