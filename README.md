@@ -90,3 +90,40 @@ flowchart LR
      -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
    ```
 
+6. **Look around.**
+
+   ```sh
+   # Argo CD UI on https://localhost:8080, user "admin"
+   kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
+   kubectl -n argocd port-forward svc/argocd-server 8080:443
+
+   # Grafana on http://localhost:3000 (chart default login admin / prom-operator; change it)
+   kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80
+   ```
+
+**Teardown:** `make destroy ENV=dev`. It deletes the root Application first so Argo CD
+cascades the deletion and the NLB is released before Terraform removes the VPC.
+
+## Repository layout
+
+```
+.
+├── .github/workflows/ci.yml        # fmt, validate, tflint, kustomize + kubeconform
+├── Makefile                        # same checks locally, plus init/plan/apply/destroy
+├── terraform
+│   ├── modules
+│   │   ├── vpc                     # terraform-aws-modules/vpc 5.17.x
+│   │   ├── eks                     # terraform-aws-modules/eks 20.31.x
+│   │   ├── external-secrets-irsa   # IAM role + Pod Identity association
+│   │   └── argocd-bootstrap        # argo-cd chart + root Application
+│   └── envs
+│       ├── dev                     # Spot nodes, single NAT gateway
+│       └── prod                    # On-demand nodes, NAT per AZ, restricted API endpoint
+└── gitops
+    ├── bootstrap                   # root app-of-apps (small Helm chart)
+    ├── platform                    # one Argo CD Application per add-on, pinned chart versions
+    └── apps/sample-api
+        ├── base                    # Deployment, HPA, PDB, Service, Ingress, ExternalSecret
+        └── overlays/{dev,prod}     # replicas, hostnames, secret paths, image tag
+```
+
