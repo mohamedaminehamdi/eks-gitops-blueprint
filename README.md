@@ -127,3 +127,36 @@ cascades the deletion and the NLB is released before Terraform removes the VPC.
         └── overlays/{dev,prod}     # replicas, hostnames, secret paths, image tag
 ```
 
+## Design decisions
+
+- **Terraform stops at the root Application.** In-cluster add-ons are not `helm_release`
+  resources, so there is exactly one owner per object and no drift between a Terraform
+  state and what Argo CD reconciles. The root Application is created through the
+  `argocd-apps` chart, so `terraform plan` never needs a reachable cluster or CRDs.
+- **The bootstrap app is a tiny Helm chart.** It is the single entry point for cluster
+  facts (`environment`, `awsRegion`, `acmeEmail`), passed by Terraform via
+  `helm.valuesObject`. Everything below it stays plain YAML and Kustomize.
+- **Pod Identity rather than an IRSA annotation.** The External Secrets role trusts both
+  the cluster OIDC provider and `pods.eks.amazonaws.com`, but the blueprint binds it with an
+  `aws_eks_pod_identity_association`. No account ID or role ARN ends up in Git, and the same
+  manifests work in every account.
+- **One secret prefix per environment.** The IAM policy only allows reading
+  `<env>/*`, so a dev cluster cannot read prod secrets even in a shared account.
+- **Sync waves that actually wait.** Argo CD stopped reporting health for `Application`
+  resources in 1.8. The bootstrap module restores it with a Lua health check, so wave 1
+  (ClusterIssuer, ClusterSecretStore) waits until the add-ons in wave 0 are healthy and
+  their CRDs exist. `SkipDryRunOnMissingResource` covers the very first sync.
+- **Access entries only.** `authentication_mode = "API"`; cluster admins are a Terraform
+  list, not a hand-edited `aws-auth` ConfigMap.
+- **Directory per environment, not workspaces.** Dev and prod differ visibly in code (node
+  capacity type, NAT layout, API CIDRs) and have separate state keys. Prod refuses an API
+  endpoint open to `0.0.0.0/0`.
+- **Pinned everything.** Modules and providers are pinned to a minor version and the lock
+  files carry Linux and macOS hashes; chart versions are exact in each Application.
+- **Workloads that survive maintenance.** The HPA owns the replica count (the Deployment
+  has none, so Argo CD never fights it), the PDB uses `maxUnavailable: 1` so a one-replica
+  dev deployment never blocks node drains, and pods spread across zones.
+- **State locking without DynamoDB.** The S3 backend uses native lock files
+  (`use_lockfile`), and the bucket and region are passed at init so no account details are
+  committed.
+
