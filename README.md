@@ -160,3 +160,21 @@ cascades the deletion and the NLB is released before Terraform removes the VPC.
   (`use_lockfile`), and the bucket and region are passed at init so no account details are
   committed.
 
+## Local checks
+
+`make check` runs what CI runs: `terraform fmt -check`, `init -backend=false` + `validate`
+per environment, tflint (with the AWS ruleset, following the local modules), and
+`kubectl kustomize` + kubeconform for each overlay, the platform Applications and the
+rendered bootstrap chart (CRDs validated against the community CRDs catalog).
+
+## Roadmap
+
+- Renovate for chart, module and provider bumps
+- AWS Load Balancer Controller and external-dns to automate DNS records
+- EBS CSI driver for persistent Prometheus storage, Karpenter for node autoscaling
+- Argo CD SSO and per-team AppProjects; ApplicationSets for multi-cluster
+- Kyverno policies and default-deny NetworkPolicies
+
+## License
+
+[MIT](LICENSE)
