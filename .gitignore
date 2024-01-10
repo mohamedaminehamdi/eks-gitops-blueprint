@@ -1,0 +1,23 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Variable files hold environment-specific values (emails, CIDRs, ARNs); keep them local.
+*.tfvars
+*.tfvars.json
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
