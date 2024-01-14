@@ -19,3 +19,24 @@ jobs:
           terraform_version: 1.10.3
           terraform_wrapper: false
 
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.54.0
+
+      - name: terraform fmt
+        run: make fmt-check
+
+      - name: terraform init -backend=false && validate (each env)
+        run: make validate
+
+      - name: tflint
+        run: make tflint
+        env:
+          # Avoids GitHub API rate limits when tflint downloads the AWS ruleset.
+          GITHUB_TOKEN: ${{ github.token }}
+
+  kubernetes:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
