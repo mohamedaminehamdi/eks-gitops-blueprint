@@ -71,3 +71,28 @@ provider "helm" {
 module "vpc" {
   source = "../../modules/vpc"
 
+  name         = var.cluster_name
+  cluster_name = var.cluster_name
+  cidr         = "10.10.0.0/16"
+
+  # One NAT gateway is enough for dev; prod runs one per AZ.
+  single_nat_gateway = true
+}
+
+module "eks" {
+  source = "../../modules/eks"
+
+  cluster_name                 = var.cluster_name
+  vpc_id                       = module.vpc.vpc_id
+  subnet_ids                   = module.vpc.private_subnet_ids
+  endpoint_public_access_cidrs = var.endpoint_public_access_cidrs
+  admin_principal_arns         = var.admin_principal_arns
+
+  # Spot across two equivalent instance types keeps dev cheap and interruptions rare.
+  node_instance_types = ["t3.large", "t3a.large"]
+  node_capacity_type  = "SPOT"
+  node_min_size       = 2
+  node_max_size       = 4
+  node_desired_size   = 2
+}
+
