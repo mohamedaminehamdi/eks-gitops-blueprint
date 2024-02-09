@@ -29,3 +29,20 @@ terraform {
     }
   }
 
+  # Partial configuration: bucket and region are supplied at init time so no account details
+  # are committed. See `make init` or:
+  #   terraform init -backend-config="bucket=<state-bucket>" -backend-config="region=<region>"
+  backend "s3" {
+    key          = "eks-gitops-blueprint/prod/terraform.tfstate"
+    encrypt      = true
+    use_lockfile = true # S3-native state locking, no DynamoDB table needed
+  }
+}
+
+locals {
+  environment = "prod"
+}
+
+provider "aws" {
+  region = var.region
+
