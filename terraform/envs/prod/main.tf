@@ -1,0 +1,98 @@
+terraform {
+  required_version = ">= 1.10"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.82.0"
+    }
+    helm = {
+      source  = "hashicorp/helm"
+      version = "~> 2.16.1"
+    }
+    # Used inside the upstream EKS module; pinned here so upgrades are deliberate.
+    cloudinit = {
+      source  = "hashicorp/cloudinit"
+      version = "~> 2.3.5"
+    }
+    null = {
+      source  = "hashicorp/null"
+      version = "~> 3.2.3"
+    }
+    time = {
+      source  = "hashicorp/time"
+      version = "~> 0.12.1"
+    }
+    tls = {
+      source  = "hashicorp/tls"
+      version = "~> 4.0.6"
+    }
+  }
+
+  # Partial configuration: bucket and region are supplied at init time so no account details
+  # are committed. See `make init` or:
+  #   terraform init -backend-config="bucket=<state-bucket>" -backend-config="region=<region>"
+  backend "s3" {
+    key          = "eks-gitops-blueprint/prod/terraform.tfstate"
+    encrypt      = true
+    use_lockfile = true # S3-native state locking, no DynamoDB table needed
+  }
+}
+
+locals {
+  environment = "prod"
+}
+
+provider "aws" {
+  region = var.region
+
+  default_tags {
+    tags = {
+      Project     = "eks-gitops-blueprint"
+      Environment = local.environment
+      ManagedBy   = "terraform"
+    }
+  }
+}
+
+provider "helm" {
+  kubernetes {
+    host                   = module.eks.cluster_endpoint
+    cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
+
+    exec {
+      api_version = "client.authentication.k8s.io/v1beta1"
+      command     = "aws"
+      args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name, "--region", var.region]
+    }
+  }
+}
+
+module "vpc" {
+  source = "../../modules/vpc"
+
+  name         = var.cluster_name
+  cluster_name = var.cluster_name
+  cidr         = "10.20.0.0/16"
+
+  # One NAT gateway per AZ so losing an AZ does not cut egress for the others.
+  single_nat_gateway = false
+}
+
+module "eks" {
+  source = "../../modules/eks"
+
+  cluster_name                 = var.cluster_name
+  vpc_id                       = module.vpc.vpc_id
+  subnet_ids                   = module.vpc.private_subnet_ids
+  endpoint_public_access_cidrs = var.endpoint_public_access_cidrs
+  admin_principal_arns         = var.admin_principal_arns
+
+  # On-demand, non-burstable nodes; at least one per AZ.
+  node_instance_types = ["m6i.large"]
+  node_capacity_type  = "ON_DEMAND"
+  node_min_size       = 3
+  node_max_size       = 6
+  node_desired_size   = 3
+}
+
