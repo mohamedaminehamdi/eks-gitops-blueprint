@@ -71,3 +71,28 @@ provider "helm" {
 module "vpc" {
   source = "../../modules/vpc"
 
+  name         = var.cluster_name
+  cluster_name = var.cluster_name
+  cidr         = "10.20.0.0/16"
+
+  # One NAT gateway per AZ so losing an AZ does not cut egress for the others.
+  single_nat_gateway = false
+}
+
+module "eks" {
+  source = "../../modules/eks"
+
+  cluster_name                 = var.cluster_name
+  vpc_id                       = module.vpc.vpc_id
+  subnet_ids                   = module.vpc.private_subnet_ids
+  endpoint_public_access_cidrs = var.endpoint_public_access_cidrs
+  admin_principal_arns         = var.admin_principal_arns
+
+  # On-demand, non-burstable nodes; at least one per AZ.
+  node_instance_types = ["m6i.large"]
+  node_capacity_type  = "ON_DEMAND"
+  node_min_size       = 3
+  node_max_size       = 6
+  node_desired_size   = 3
+}
+
