@@ -96,3 +96,27 @@ module "eks" {
   node_desired_size   = 3
 }
 
+module "external_secrets_irsa" {
+  source = "../../modules/external-secrets-irsa"
+
+  cluster_name      = module.eks.cluster_name
+  oidc_provider_arn = module.eks.oidc_provider_arn
+  secrets_prefix    = local.environment
+}
+
+module "argocd" {
+  source = "../../modules/argocd-bootstrap"
+
+  repo_url        = var.gitops_repo_url
+  target_revision = var.gitops_revision
+
+  bootstrap_values = {
+    environment = local.environment
+    awsRegion   = var.region
+    acmeEmail   = var.acme_email
+  }
+
+  # Nodes must exist for Argo CD to schedule, and the Pod Identity association must exist
+  # before the External Secrets controller pods start.
+  depends_on = [module.eks, module.external_secrets_irsa]
+}
