@@ -40,3 +40,44 @@ resource "helm_release" "argocd" {
   })]
 }
 
+# The root Application is installed through the argocd-apps chart rather than kubernetes_manifest,
+# so planning does not require a reachable cluster or the Application CRD to already exist.
+resource "helm_release" "root_app" {
+  name       = "argocd-root-app"
+  repository = "https://argoproj.github.io/argo-helm"
+  chart      = "argocd-apps"
+  version    = var.argocd_apps_chart_version
+  namespace  = var.namespace
+
+  values = [yamlencode({
+    applications = {
+      root = {
+        namespace  = var.namespace
+        project    = "default"
+        finalizers = ["resources-finalizer.argocd.argoproj.io"]
+        source = {
+          repoURL        = var.repo_url
+          targetRevision = var.target_revision
+          path           = "gitops/bootstrap"
+          helm = {
+            valuesObject = merge(var.bootstrap_values, {
+              repoURL        = var.repo_url
+              targetRevision = var.target_revision
+            })
+          }
+        }
+        destination = {
+          server    = "https://kubernetes.default.svc"
+          namespace = var.namespace
+        }
+        syncPolicy = {
+          automated = { prune = true, selfHeal = true }
+          retry = {
+            limit   = 10
+            backoff = { duration = "10s", factor = 2, maxDuration = "3m" }
+          }
+        }
+      }
+    }
+  })]
+
