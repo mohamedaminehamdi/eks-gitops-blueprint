@@ -81,3 +81,5 @@ resource "helm_release" "root_app" {
     }
   })]
 
+  depends_on = [helm_release.argocd]
+}
