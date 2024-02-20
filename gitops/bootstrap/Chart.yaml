@@ -1,0 +1,5 @@
+apiVersion: v2
+name: bootstrap
+description: Root app-of-apps. Rendered by the "root" Argo CD Application that Terraform creates.
+type: application
+version: 0.1.0

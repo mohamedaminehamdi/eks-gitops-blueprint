@@ -1,0 +1,7 @@
+# Defaults for `helm template` and CI only. In a cluster, Terraform (modules/argocd-bootstrap)
+# overrides all of these through helm.valuesObject on the root Application.
+repoURL: https://github.com/your-org/eks-gitops-blueprint.git
+targetRevision: main
+environment: dev # selects gitops/apps/*/overlays/<environment>
+awsRegion: eu-west-1
+acmeEmail: platform@example.com
