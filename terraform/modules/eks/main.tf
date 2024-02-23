@@ -41,3 +41,23 @@ module "eks" {
   # IRSA: creates the cluster OIDC provider. Pod Identity is enabled via the agent add-on below.
   enable_irsa = true
 
+  cluster_addons = {
+    coredns    = {}
+    kube-proxy = {}
+    # The CNI and the Pod Identity agent must be running before nodes join and pods schedule.
+    vpc-cni                = { before_compute = true }
+    eks-pod-identity-agent = { before_compute = true }
+  }
+
+  eks_managed_node_groups = {
+    default = {
+      ami_type       = "AL2023_x86_64_STANDARD"
+      instance_types = var.node_instance_types
+      capacity_type  = var.node_capacity_type
+
+      min_size     = var.node_min_size
+      max_size     = var.node_max_size
+      desired_size = var.node_desired_size
+    }
+  }
+}
