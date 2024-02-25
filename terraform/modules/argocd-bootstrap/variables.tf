@@ -16,3 +16,18 @@ variable "argocd_apps_chart_version" {
   default     = "2.0.2"
 }
 
+variable "repo_url" {
+  description = "Git repository Argo CD syncs from (this repository)."
+  type        = string
+}
+
+variable "target_revision" {
+  description = "Branch, tag or commit of repo_url to track."
+  type        = string
+  default     = "main"
+}
+
+variable "bootstrap_values" {
+  description = "Cluster facts passed to the gitops/bootstrap chart (environment, awsRegion, acmeEmail)."
+  type        = map(string)
+}
