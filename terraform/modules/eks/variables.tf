@@ -40,3 +40,23 @@ variable "node_capacity_type" {
   type        = string
   default     = "ON_DEMAND"
 
+  validation {
+    condition     = contains(["ON_DEMAND", "SPOT"], var.node_capacity_type)
+    error_message = "The node_capacity_type must be ON_DEMAND or SPOT."
+  }
+}
+
+variable "node_min_size" {
+  description = "Minimum number of nodes."
+  type        = number
+}
+
+variable "node_max_size" {
+  description = "Maximum number of nodes."
+  type        = number
+}
+
+variable "node_desired_size" {
+  description = "Initial number of nodes. Ignored after creation so an autoscaler can own it."
+  type        = number
+}
