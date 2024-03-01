@@ -61,3 +61,22 @@ data "aws_iam_policy_document" "read_secrets" {
   }
 }
 
+resource "aws_iam_role" "this" {
+  name               = "${var.cluster_name}-external-secrets"
+  assume_role_policy = data.aws_iam_policy_document.trust.json
+}
+
+resource "aws_iam_role_policy" "read_secrets" {
+  name   = "read-${var.secrets_prefix}-secrets"
+  role   = aws_iam_role.this.id
+  policy = data.aws_iam_policy_document.read_secrets.json
+}
+
+# Binds the role to the controller's service account, so the GitOps manifests need no
+# account-specific role ARN annotation.
+resource "aws_eks_pod_identity_association" "this" {
+  cluster_name    = var.cluster_name
+  namespace       = var.namespace
+  service_account = var.service_account
+  role_arn        = aws_iam_role.this.arn
+}
