@@ -18,3 +18,14 @@ variable "secrets_prefix" {
   }
 }
 
+variable "namespace" {
+  description = "Namespace of the External Secrets Operator service account."
+  type        = string
+  default     = "external-secrets"
+}
+
+variable "service_account" {
+  description = "Name of the External Secrets Operator service account (pinned in gitops/platform/external-secrets.yaml)."
+  type        = string
+  default     = "external-secrets"
+}
