@@ -36,3 +36,18 @@ module "vpc" {
   private_subnets = [for i in range(3) : cidrsubnet(var.cidr, 4, i)]
   public_subnets  = [for i in range(3) : cidrsubnet(var.cidr, 8, 48 + i)]
 
+  enable_nat_gateway     = true
+  single_nat_gateway     = var.single_nat_gateway
+  one_nat_gateway_per_az = !var.single_nat_gateway
+  enable_dns_hostnames   = true
+
+  # Subnet discovery tags for Kubernetes Service type=LoadBalancer.
+  public_subnet_tags = {
+    "kubernetes.io/role/elb"                    = 1
+    "kubernetes.io/cluster/${var.cluster_name}" = "shared"
+  }
+  private_subnet_tags = {
+    "kubernetes.io/role/internal-elb"           = 1
+    "kubernetes.io/cluster/${var.cluster_name}" = "shared"
+  }
+}
